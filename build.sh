@@ -46,7 +46,7 @@ debootstrap \
   --variant=minbase \
   --arch="$TARGET" \
   --components=main,contrib,non-free-firmware \
-  --include=ca-certificates,dbus,systemd,systemd-sysv,apt \
+  --include=ca-certificates,debian-archive-keyring,dbus,systemd,systemd-sysv,apt \
   trixie "$ROOTFS" https://deb.debian.org/debian
 
 printf '%s\n' \

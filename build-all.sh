@@ -4,6 +4,11 @@ set -euo pipefail
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$ROOT"
 
+cleanup_wget_logs() {
+  find "$ROOT" -type f \( -name 'wget-log' -o -name 'wget-log.[0-9]*' \) -delete 2>/dev/null || true
+}
+trap cleanup_wget_logs EXIT
+
 sudo -v
 
 for profile in desktop server; do
