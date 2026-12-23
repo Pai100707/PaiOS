@@ -134,8 +134,8 @@ KERNEL_PATH=$(find "$ROOTFS/boot" -maxdepth 1 -type f -name 'vmlinuz-*' | sort |
 INITRD_PATH=$(find "$ROOTFS/boot" -maxdepth 1 -type f -name 'initrd.img-*' | sort | tail -n 1)
 [[ -n "$KERNEL_PATH" && -n "$INITRD_PATH" ]] || { echo "kernel or initramfs not found" >&2; exit 1; }
 
-ROOT_SIZE_KIB=$(du -sk "$ROOTFS" | awk '{print $1}')
-ROOT_SIZE_KIB=$((ROOT_SIZE_KIB + ROOT_SIZE_KIB / 4 + 262144))
+ROOT_SIZE_KIB=$(du -sk --apparent-size "$ROOTFS" | awk '{print $1}')
+ROOT_SIZE_KIB=$((ROOT_SIZE_KIB + ROOT_SIZE_KIB / 2 + 524288))
 ROOT_BLOCKS=$(( (ROOT_SIZE_KIB + 3) / 4 ))
 mke2fs -q -F -t ext4 -L PAIOSROOT -d "$ROOTFS" "$ROOT_IMG" "$ROOT_BLOCKS"
 
