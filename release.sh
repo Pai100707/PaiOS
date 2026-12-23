@@ -10,6 +10,7 @@ usage() {
 }
 
 [[ -n "$VERSION" ]] || { usage; exit 2; }
+VERSION=${VERSION#PaiOS-v}
 VERSION=${VERSION#v}
 CHANGELOG="$ROOT/CHANGELOG/$VERSION.md"
 [[ -f "$CHANGELOG" ]] || { echo "missing changelog: $CHANGELOG" >&2; exit 1; }
@@ -18,26 +19,72 @@ gh auth status >/dev/null || { echo "run 'gh auth login' first" >&2; exit 1; }
 
 cd "$ROOT"
 ./script/build-all.sh
+sudo ./script/build-pi4.sh
 
-mapfile -t FILES < <(find build -type f ! -name SHA256SUMS -printf '%P\n' | sort)
+mapfile -t FILES < <(find build/Desktop build/Server -type f \( -name '*.img' -o -name '*.iso' \) -printf '%P\n' | sort)
 [[ ${#FILES[@]} -gt 0 ]] || { echo "no files found under build/" >&2; exit 1; }
+
+for profile in Desktop Server; do
+  for arch in amd64 arm64 armhf; do
+    for extension in img iso; do
+      artifact="$profile/PaiOS-$arch/PaiOS-$arch.$extension"
+      [[ -f "$ROOT/build/$artifact" ]] || {
+        echo "missing release artifact: build/$artifact" >&2
+        exit 1
+      }
+    done
+  done
+done
+[[ -f "$ROOT/build/Server/PaiOS-rpi4/PaiOS-rpi4.img" ]] || {
+  echo "missing release artifact: build/Server/PaiOS-rpi4/PaiOS-rpi4.img" >&2
+  exit 1
+}
+[[ ${#FILES[@]} -eq 13 ]] || {
+  echo "expected 13 release images, found ${#FILES[@]}" >&2
+  exit 1
+}
 
 (cd build && sha256sum "${FILES[@]}") > build/SHA256SUMS
 
-ASSET_DIR="$ROOT/.release-assets"
-rm -rf "$ASSET_DIR"
-mkdir -p "$ASSET_DIR"
-for rel in "${FILES[@]}"; do
-  safe=${rel//\//__}
-  cp "build/$rel" "$ASSET_DIR/$safe"
-done
-cp build/SHA256SUMS "$ASSET_DIR/SHA256SUMS"
+ASSET_DIR=$(mktemp -d "${TMPDIR:-/tmp}/paios-release.XXXXXX")
+trap 'rm -rf -- "$ASSET_DIR"' EXIT
+NOTES_FILE="$ASSET_DIR/release-notes.md"
+cat "$CHANGELOG" > "$NOTES_FILE"
+cat >> "$NOTES_FILE" <<'EOF'
 
-TAG="v$VERSION"
+Large image files are split into numbered `.partNNN` release assets to stay
+below GitHub's per-file asset limit. Join each set of parts in numeric order
+to reconstruct the original image, then verify it with `SHA256SUMS`.
+EOF
+
+TAG="PaiOS-v$VERSION"
 gh release create "$TAG" \
-  --target main \
+  --verify-tag \
+  --draft \
   --title "PaiOS $VERSION" \
-  --notes-file "$CHANGELOG" \
-  "$ASSET_DIR"/*
+  --notes-file "$NOTES_FILE"
+gh release upload "$TAG" "$ROOT/build/SHA256SUMS"
+
+MAX_ASSET_BYTES=$((2 * 1024 * 1024 * 1024 - 1))
+CHUNK_BYTES=$((1900 * 1024 * 1024))
+for rel in "${FILES[@]}"; do
+  source="$ROOT/build/$rel"
+  asset=${rel//\//__}
+  size=$(stat -c %s "$source")
+  if (( size <= MAX_ASSET_BYTES )); then
+    gh release upload "$TAG" "$source#$asset"
+    continue
+  fi
+
+  prefix="$ASSET_DIR/$asset.part"
+  split --bytes="$CHUNK_BYTES" --numeric-suffixes=0 --suffix-length=3 \
+    "$source" "$prefix"
+  for part in "$prefix"*; do
+    gh release upload "$TAG" "$part"
+  done
+  rm -f -- "$prefix"*
+done
+
+gh release edit "$TAG" --draft=false
 
 echo "Release created: $TAG"
