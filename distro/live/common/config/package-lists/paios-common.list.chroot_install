@@ -6,3 +6,4 @@ sudo
 systemd-timesyncd
 systemd-boot-efi
 vim-tiny
+zstd

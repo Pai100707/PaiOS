@@ -2,6 +2,7 @@
 set -euo pipefail
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+export LANG=C LC_ALL=C LANGUAGE=C
 PROFILE=${1:-}
 TARGET=${2:-}
 shift 2 || true
@@ -37,8 +38,17 @@ printf 'PaiOS build: %s %s\nStarted: %s\n\n' "$LABEL" "$TARGET" "$(date -u +%FT%
 cleanup_wget_logs() {
   find "$ROOT" -type f \( -name 'wget-log' -o -name 'wget-log.[0-9]*' \) -delete 2>/dev/null || true
 }
+MOUNTED_CHROOT=0
+cleanup_chroot_mounts() {
+  if (( MOUNTED_CHROOT )); then
+    umount -R "$ROOTFS/dev" 2>/dev/null || true
+    umount -R "$ROOTFS/sys" 2>/dev/null || true
+    umount "$ROOTFS/proc" 2>/dev/null || true
+  fi
+}
 finish_log() {
   local status=$?
+  cleanup_chroot_mounts
   printf '\nFinished: %s\nExit code: %s\n' "$(date -u +%FT%TZ)" "$status"
   cleanup_wget_logs
   return "$status"
@@ -96,6 +106,12 @@ printf '%s\n' \
   > "$ROOTFS/etc/apt/sources.list"
 
 cp -L /etc/resolv.conf "$ROOTFS/etc/resolv.conf" 2>/dev/null || true
+mount -t proc proc "$ROOTFS/proc"
+mount --rbind /sys "$ROOTFS/sys"
+mount --make-rslave "$ROOTFS/sys"
+mount --rbind /dev "$ROOTFS/dev"
+mount --make-rslave "$ROOTFS/dev"
+MOUNTED_CHROOT=1
 
 mapfile -t PACKAGES < <(find "$ROOT/distro/live/common/config/package-lists" "$ROOT/distro/live/$PROFILE/config/package-lists" \
   -type f -name '*.list*' -print0 | xargs -0 awk 'NF && $1 !~ /^#/ { print $1 }' | sort -u)
@@ -127,6 +143,7 @@ for hook in "$ROOT/distro/live/$PROFILE/config/hooks/normal/"*.hook.chroot; do
   rm -f "$ROOTFS/tmp/paios-hook.sh"
 done
 
+cleanup_chroot_mounts
 run_chroot apt-get clean
 rm -rf "$ROOTFS/var/lib/apt/lists/"*
 ARCHIVE="$WORKDIR/paios-$PROFILE-$TARGET-rootfs.tar.xz"
@@ -152,7 +169,7 @@ INITRD_PATH=$(find "$ROOTFS/boot" -maxdepth 1 -type f -name 'initrd.img-*' | sor
 [[ -n "$KERNEL_PATH" && -n "$INITRD_PATH" ]] || { echo "kernel or initramfs not found" >&2; exit 1; }
 
 ROOT_SIZE_KIB=$(du -sk --apparent-size "$ROOTFS" | awk '{print $1}')
-ROOT_SIZE_KIB=$((ROOT_SIZE_KIB + ROOT_SIZE_KIB / 2 + 524288))
+ROOT_SIZE_KIB=$((ROOT_SIZE_KIB * 2 + 1048576))
 ROOT_BLOCKS=$(( (ROOT_SIZE_KIB + 3) / 4 ))
 mke2fs -q -F -t ext4 -L PAIOSROOT -d "$ROOTFS" "$ROOT_IMG" "$ROOT_BLOCKS"
 
