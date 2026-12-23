@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+cat > /etc/default/keyboard <<'EOF'
+KEYMAP="us"
+XKBMODEL="pc105"
+XKBLAYOUT="us"
+XKBVARIANT=""
+XKBOPTIONS=""
+BACKSPACE="guess"
+EOF

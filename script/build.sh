@@ -57,6 +57,10 @@ trap finish_log EXIT
 
 [[ $(id -u) -eq 0 ]] || { echo "run this builder as root: sudo ./script/build.sh $PROFILE $TARGET" >&2; exit 1; }
 command -v debootstrap >/dev/null || { echo "debootstrap is required" >&2; exit 1; }
+[[ -r /usr/share/keyrings/debian-archive-keyring.gpg ]] || {
+  echo "debian-archive-keyring is required to verify Debian repository metadata" >&2
+  exit 1
+}
 command -v xorriso >/dev/null || { echo "xorriso is required" >&2; exit 1; }
 command -v mke2fs >/dev/null || { echo "mke2fs is required" >&2; exit 1; }
 command -v sgdisk >/dev/null || { echo "sgdisk is required" >&2; exit 1; }
@@ -132,10 +136,11 @@ run_chroot apt-get update
 if [[ "$TARGET" == amd64 ]]; then
   run_chroot env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install -y --no-install-recommends "${PACKAGES[@]}"
 else
-  run_chroot /usr/bin/apt-get install -y --no-install-recommends "${PACKAGES[@]}"
+  run_chroot /usr/bin/env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install -y --no-install-recommends "${PACKAGES[@]}"
 fi
 
-for hook in "$ROOT/distro/live/$PROFILE/config/hooks/normal/"*.hook.chroot; do
+for hook in "$ROOT/distro/live/common/config/hooks/normal/"*.hook.chroot \
+  "$ROOT/distro/live/$PROFILE/config/hooks/normal/"*.hook.chroot; do
   [[ -f "$hook" ]] || continue
   cp "$hook" "$ROOTFS/tmp/paios-hook.sh"
   chmod 0755 "$ROOTFS/tmp/paios-hook.sh"
@@ -160,9 +165,9 @@ mkdir -p "$STAGING" "$ISO_TREE/EFI/BOOT" "$ARTIFACT_DIR"
 cp "$ARCHIVE" "$STAGING/PAIOS-ROOTFS.tar.xz"
 
 case "$TARGET" in
-  amd64) EFI_NAME=BOOTX64.EFI ;;
-  arm64) EFI_NAME=BOOTAA64.EFI ;;
-  armhf) EFI_NAME=BOOTARM.EFI ;;
+  amd64) EFI_NAME=BOOTX64.EFI; SERIAL_CONSOLE=ttyS0 ;;
+  arm64) EFI_NAME=BOOTAA64.EFI; SERIAL_CONSOLE=ttyAMA0 ;;
+  armhf) EFI_NAME=BOOTARM.EFI; SERIAL_CONSOLE=ttyAMA0 ;;
 esac
 KERNEL_PATH=$(find "$ROOTFS/boot" -maxdepth 1 -type f -name 'vmlinuz-*' | sort | tail -n 1)
 INITRD_PATH=$(find "$ROOTFS/boot" -maxdepth 1 -type f -name 'initrd.img-*' | sort | tail -n 1)
@@ -182,7 +187,8 @@ mcopy -i "$ESP_IMG" "$BOOT_EFI" "::/EFI/BOOT/$EFI_NAME"
 mcopy -i "$ESP_IMG" "$KERNEL_PATH" ::/vmlinuz
 mcopy -i "$ESP_IMG" "$INITRD_PATH" ::/initrd.img
 printf 'default paios.conf\ntimeout 5\n' > "$WORKDIR/loader.conf"
-printf 'title PaiOS %s\nlinux /vmlinuz\ninitrd /initrd.img\noptions root=LABEL=PAIOSROOT rw\n' "$LABEL" > "$WORKDIR/paios.conf"
+printf 'title PaiOS %s\nlinux /vmlinuz\ninitrd /initrd.img\noptions root=LABEL=PAIOSROOT rw console=tty0 console=%s,115200n8\n' \
+  "$LABEL" "$SERIAL_CONSOLE" > "$WORKDIR/paios.conf"
 mcopy -i "$ESP_IMG" "$WORKDIR/loader.conf" ::/loader/loader.conf
 mcopy -i "$ESP_IMG" "$WORKDIR/paios.conf" ::/loader/entries/paios.conf
 

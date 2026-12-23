@@ -20,8 +20,8 @@ def fail(message):
 if os.geteuid() != 0:
     fail("run with sudo: sudo ./script/flash.sh [image]")
 
-if shutil.which("lsblk") is None or shutil.which("dd") is None or shutil.which("wipefs") is None:
-    fail("lsblk, dd, and wipefs are required")
+if any(shutil.which(command) is None for command in ("lsblk", "findmnt", "dd", "wipefs")):
+    fail("lsblk, findmnt, dd, and wipefs are required")
 
 image_text = sys.argv[1] if len(sys.argv) > 1 else input("Image path: ").strip()
 image = Path(image_text).expanduser().resolve()
@@ -58,9 +58,26 @@ if input("Type y to continue, or anything else to cancel: ").strip().lower() != 
     raise SystemExit(0)
 
 for partition in reversed(partitions):
-    result = subprocess.run(["umount", partition], text=True, capture_output=True)
-    if result.returncode not in (0, 32):
-        fail(f"could not unmount {partition}: {result.stderr.strip()}")
+    mounted = subprocess.run(
+        ["findmnt", "--noheadings", "--source", partition, "--output", "TARGET"],
+        text=True,
+        capture_output=True,
+    )
+    if mounted.returncode not in (0, 1):
+        fail(f"could not check mount state for {partition}: {mounted.stderr.strip()}")
+    if mounted.returncode == 0:
+        result = subprocess.run(["umount", partition], text=True, capture_output=True)
+        if result.returncode != 0:
+            fail(f"could not unmount {partition}: {result.stderr.strip()}")
+        mounted = subprocess.run(
+            ["findmnt", "--noheadings", "--source", partition, "--output", "TARGET"],
+            text=True,
+            capture_output=True,
+        )
+        if mounted.returncode == 0:
+            fail(f"{partition} is still mounted at {mounted.stdout.strip()}")
+        if mounted.returncode != 1:
+            fail(f"could not verify unmount of {partition}: {mounted.stderr.strip()}")
 
 run(["wipefs", "--all", "--force", str(disk)])
 run([
