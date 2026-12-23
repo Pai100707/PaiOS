@@ -17,7 +17,7 @@ command -v gh >/dev/null || { echo "GitHub CLI is required: https://cli.github.c
 gh auth status >/dev/null || { echo "run 'gh auth login' first" >&2; exit 1; }
 
 cd "$ROOT"
-./build-all.sh
+./script/build-all.sh
 
 mapfile -t FILES < <(find build -type f ! -name SHA256SUMS -printf '%P\n' | sort)
 [[ ${#FILES[@]} -gt 0 ]] || { echo "no files found under build/" >&2; exit 1; }

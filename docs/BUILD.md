@@ -14,10 +14,10 @@ sudo pacman -S --needed debootstrap xorriso dosfstools mtools gptfdisk \
 Build a Desktop or Server image:
 
 ```sh
-sudo ./build.sh desktop amd64
-sudo ./build.sh server amd64
-./build.sh desktop arm64
-./build.sh server armhf
+sudo ./script/build.sh desktop amd64
+sudo ./script/build.sh server amd64
+./script/build.sh desktop arm64
+./script/build.sh server armhf
 ```
 
 The generated rootfs archive is under `out/<profile>-<architecture>/`. Each

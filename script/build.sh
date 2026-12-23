@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 export LANG=C LC_ALL=C LANGUAGE=C
 PROFILE=${1:-}
 TARGET=${2:-}
@@ -9,7 +9,7 @@ shift 2 || true
 
 usage() {
   cat <<'EOF'
-Usage: sudo ./build.sh <desktop|server> <amd64|arm64|armhf> [--workdir DIR]
+Usage: sudo ./script/build.sh <desktop|server> <amd64|arm64|armhf> [--workdir DIR]
 
 Builds a bootable Debian 13 PaiOS image with debootstrap, systemd-boot, a GPT
 partition table, an EFI System Partition, kernel, initramfs, and ext4 rootfs.
@@ -55,7 +55,7 @@ finish_log() {
 }
 trap finish_log EXIT
 
-[[ $(id -u) -eq 0 ]] || { echo "run this builder as root: sudo ./build.sh $PROFILE $TARGET" >&2; exit 1; }
+[[ $(id -u) -eq 0 ]] || { echo "run this builder as root: sudo ./script/build.sh $PROFILE $TARGET" >&2; exit 1; }
 command -v debootstrap >/dev/null || { echo "debootstrap is required" >&2; exit 1; }
 command -v xorriso >/dev/null || { echo "xorriso is required" >&2; exit 1; }
 command -v mke2fs >/dev/null || { echo "mke2fs is required" >&2; exit 1; }

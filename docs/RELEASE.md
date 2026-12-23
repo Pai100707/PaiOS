@@ -8,7 +8,7 @@ Create or update `CHANGELOG/<version>.md`, then run:
 
 The release script:
 
-1. runs `./build-all.sh`;
+1. runs `./script/build-all.sh`;
 2. each `build.sh` invocation writes its log to `logs/<Profile>/PaiOS-<Architecture>/PaiOS-<Architecture>.log`;
 3. hashes every generated file under `build/` with SHA-256;
 4. writes `build/SHA256SUMS`;

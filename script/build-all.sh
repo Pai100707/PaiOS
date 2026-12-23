@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
 
 sudo -v
@@ -10,7 +10,7 @@ failed=0
 for profile in desktop server; do
   for arch in amd64 arm64 armhf; do
     set +e
-    sudo ./build.sh "$profile" "$arch"
+    sudo ./script/build.sh "$profile" "$arch"
     status=$?
     set -e
 

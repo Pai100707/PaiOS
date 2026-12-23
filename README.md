@@ -21,7 +21,7 @@ See [the support and image policy](docs/SUPPORT.md) for the boundaries of each t
 
 ## Project status
 
-The first image builder is available through [`build.sh`](build.sh). It builds
+The first image builder is available through [`script/build.sh`](script/build.sh). It builds
 Debian 13 live images for the Desktop and Server profiles on `amd64`, `arm64`,
 and `armhf`. See [`docs/BUILD.md`](docs/BUILD.md) and
 [`distro/targets.md`](distro/targets.md).
