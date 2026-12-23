@@ -1,0 +1,7 @@
+ca-certificates
+curl
+dbus
+openssh-client
+sudo
+systemd-timesyncd
+vim-tiny

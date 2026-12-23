@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+
+systemctl enable ssh.service
+systemctl enable systemd-resolved.service

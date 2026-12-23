@@ -21,4 +21,7 @@ See [the support and image policy](docs/SUPPORT.md) for the boundaries of each t
 
 ## Project status
 
-This repository currently defines the product scope. Image build configurations, board-specific boot support, installer customization, and release automation are the next implementation stages.
+The first image builder is available through [`build.sh`](build.sh). It builds
+Debian 13 live images for the Desktop and Server profiles on `amd64`, `arm64`,
+and `armhf`. See [`docs/BUILD.md`](docs/BUILD.md) and
+[`distro/targets.md`](distro/targets.md).

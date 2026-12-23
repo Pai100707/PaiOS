@@ -1,5 +1,6 @@
 # Generated bootloader binaries, disk images, and emulator state
 PaiBoot/build/
+out/
 
 # Editor and operating system files
 .DS_Store

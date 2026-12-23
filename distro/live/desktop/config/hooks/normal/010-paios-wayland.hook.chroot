@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+mkdir -p /etc/sddm.conf.d
+cat > /etc/sddm.conf.d/10-paios-wayland.conf <<'EOF'
+[General]
+DisplayServer=wayland
+
+[Wayland]
+Session=plasmawayland
+EOF
+
+systemctl enable sddm.service
