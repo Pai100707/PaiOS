@@ -44,10 +44,9 @@ done
   exit 1
 }
 
-(cd build && sha256sum "${FILES[@]}") > build/SHA256SUMS
-
 ASSET_DIR=$(mktemp -d "${TMPDIR:-/tmp}/paios-release.XXXXXX")
 trap 'rm -rf -- "$ASSET_DIR"' EXIT
+(cd build && sha256sum "${FILES[@]}") > "$ASSET_DIR/SHA256SUMS"
 NOTES_FILE="$ASSET_DIR/release-notes.md"
 cat "$CHANGELOG" > "$NOTES_FILE"
 cat >> "$NOTES_FILE" <<'EOF'
@@ -63,7 +62,7 @@ gh release create "$TAG" \
   --draft \
   --title "PaiOS $VERSION" \
   --notes-file "$NOTES_FILE"
-gh release upload "$TAG" "$ROOT/build/SHA256SUMS"
+gh release upload "$TAG" "$ASSET_DIR/SHA256SUMS#SHA256SUMS"
 
 MAX_ASSET_BYTES=$((2 * 1024 * 1024 * 1024 - 1))
 CHUNK_BYTES=$((1900 * 1024 * 1024))

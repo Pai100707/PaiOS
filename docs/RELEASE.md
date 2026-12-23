@@ -11,7 +11,7 @@ The release script:
 1. runs `./script/build-all.sh` and `sudo ./script/build-pi4.sh`;
 2. verifies that Desktop and Server `.img` and `.iso` files exist for amd64,
    arm64, and armhf, as well as the Server Pi 4 image;
-3. hashes all 13 images and writes `build/SHA256SUMS`;
+3. hashes all 13 images and creates a temporary `SHA256SUMS` manifest;
 4. creates a draft GitHub release for the existing `PaiOS-v<version>` tag;
 5. uploads every image and the checksum manifest as release assets; and
 6. publishes the release only after every asset upload succeeds.
