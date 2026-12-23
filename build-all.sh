@@ -8,6 +8,22 @@ sudo -v
 
 for profile in desktop server; do
   for arch in amd64 arm64 armhf; do
-    sudo ./build.sh "$profile" "$arch"
+    case "$profile" in
+      desktop) label=Desktop ;;
+      server) label=Server ;;
+    esac
+    log_dir="$ROOT/logs/$label/PaiOS$arch"
+    log_file="$log_dir/$arch.log"
+    mkdir -p "$log_dir"
+    : > "$log_file"
+    printf 'PaiOS build: %s %s\nStarted: %s\n\n' "$label" "$arch" "$(date -u +%FT%TZ)" | tee -a "$log_file"
+
+    set +e
+    sudo ./build.sh "$profile" "$arch" 2>&1 | tee -a "$log_file"
+    status=${PIPESTATUS[0]}
+    set -e
+
+    printf '\nFinished: %s\nExit code: %s\n' "$(date -u +%FT%TZ)" "$status" | tee -a "$log_file"
+    (( status == 0 )) || exit "$status"
   done
 done
