@@ -7,7 +7,8 @@ archive under `out/`. This works on CachyOS without installing Debian's
 Install the builder dependency on Debian:
 
 ```sh
-sudo pacman -S --needed debootstrap xorriso qemu-user-static qemu-user-static-binfmt
+sudo pacman -S --needed debootstrap xorriso dosfstools mtools gptfdisk \
+  qemu-user-static qemu-user-static-binfmt
 ```
 
 Build a Desktop or Server image:
