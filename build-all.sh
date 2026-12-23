@@ -10,6 +10,7 @@ cleanup_wget_logs() {
 trap cleanup_wget_logs EXIT
 
 sudo -v
+failed=0
 
 for profile in desktop server; do
   for arch in amd64 arm64 armhf; do
@@ -30,6 +31,11 @@ for profile in desktop server; do
     set -e
 
     printf '\nFinished: %s\nExit code: %s\n' "$(date -u +%FT%TZ)" "$status" | tee -a "$log_file"
-    (( status == 0 )) || exit "$status"
+    if (( status != 0 )); then
+      failed=1
+      printf 'Build failed: %s %s\n' "$label" "$arch" | tee -a "$log_file"
+    fi
   done
 done
+
+exit "$failed"
