@@ -12,8 +12,9 @@ for profile in desktop server; do
       desktop) label=Desktop ;;
       server) label=Server ;;
     esac
-    log_dir="$ROOT/logs/$label/PaiOS$arch"
-    log_file="$log_dir/$arch.log"
+    artifact_name="PaiOS-$arch"
+    log_dir="$ROOT/logs/$label/$artifact_name"
+    log_file="$log_dir/$artifact_name.log"
     mkdir -p "$log_dir"
     : > "$log_file"
     printf 'PaiOS build: %s %s\nStarted: %s\n\n' "$label" "$arch" "$(date -u +%FT%TZ)" | tee -a "$log_file"

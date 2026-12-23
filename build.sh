@@ -81,7 +81,8 @@ case "$PROFILE" in
   desktop) LABEL=Desktop ;;
   server) LABEL=Server ;;
 esac
-ARTIFACT_DIR="$ROOT/build/$LABEL/PaiOS$TARGET"
+ARTIFACT_NAME="PaiOS-$TARGET"
+ARTIFACT_DIR="$ROOT/build/$LABEL/$ARTIFACT_NAME"
 STAGING="$WORKDIR/media"
 rm -rf "$STAGING" "$ARTIFACT_DIR"
 mkdir -p "$STAGING" "$ARTIFACT_DIR"
@@ -89,13 +90,13 @@ cp "$ARCHIVE" "$STAGING/PAIOS-ROOTFS.tar.xz"
 printf 'PaiOS %s %s\nArchitecture: %s\nRoot filesystem: PAIOS-ROOTFS.tar.xz\n' \
   "$LABEL" trixie "$TARGET" > "$STAGING/README.txt"
 
-xorriso -as mkisofs -quiet -V "PAIOS-$TARGET" -o "$ARTIFACT_DIR/$TARGET.iso" "$STAGING"
+xorriso -as mkisofs -quiet -V "PAIOS-$TARGET" -o "$ARTIFACT_DIR/$ARTIFACT_NAME.iso" "$STAGING"
 
 SIZE_MIB=$(du -sm "$STAGING" | awk '{print $1}')
 (( SIZE_MIB < 512 )) && SIZE_MIB=512
 BLOCKS=$((SIZE_MIB * 256))
-mke2fs -q -F -t ext4 -L "PAIOS-$TARGET" -d "$STAGING" "$ARTIFACT_DIR/$TARGET.img" "$BLOCKS"
+mke2fs -q -F -t ext4 -L "PAIOS-$TARGET" -d "$STAGING" "$ARTIFACT_DIR/$ARTIFACT_NAME.img" "$BLOCKS"
 
 echo "Root filesystem: $WORKDIR/paios-$PROFILE-$TARGET-rootfs.tar.xz"
-echo "ISO image: $ARTIFACT_DIR/$TARGET.iso"
-echo "Disk image: $ARTIFACT_DIR/$TARGET.img"
+echo "ISO image: $ARTIFACT_DIR/$ARTIFACT_NAME.iso"
+echo "Disk image: $ARTIFACT_DIR/$ARTIFACT_NAME.img"

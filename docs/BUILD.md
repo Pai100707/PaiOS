@@ -23,10 +23,10 @@ The generated rootfs archive is under `out/<profile>-<architecture>/`. Each
 build also exports two artifacts:
 
 ```text
-build/Desktop/PaiOSamd64/amd64.iso
-build/Desktop/PaiOSamd64/amd64.img
-build/Server/PaiOSamd64/amd64.iso
-build/Server/PaiOSamd64/amd64.img
+build/Desktop/PaiOS-amd64/PaiOS-amd64.iso
+build/Desktop/PaiOS-amd64/PaiOS-amd64.img
+build/Server/PaiOS-amd64/PaiOS-amd64.iso
+build/Server/PaiOS-amd64/PaiOS-amd64.img
 ```
 
 The ISO and IMG currently contain the PaiOS rootfs archive and build metadata.
