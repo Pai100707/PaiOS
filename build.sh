@@ -17,12 +17,33 @@ EOF
 
 [[ -n "$PROFILE" && -n "$TARGET" ]] || { usage; exit 2; }
 [[ "$PROFILE" == desktop || "$PROFILE" == server ]] || { echo "unknown profile: $PROFILE" >&2; usage; exit 2; }
+case "$PROFILE" in
+  desktop) LABEL=Desktop ;;
+  server) LABEL=Server ;;
+esac
 case "$TARGET" in
   amd64) KERNEL=linux-image-amd64 ;;
   arm64) KERNEL=linux-image-arm64; EMULATOR=qemu-aarch64-static ;;
   armhf) KERNEL=linux-image-armmp; EMULATOR=qemu-arm-static ;;
   *) echo "unsupported target: $TARGET" >&2; usage; exit 2 ;;
 esac
+
+LOG_DIR="$ROOT/logs/$LABEL/PaiOS-$TARGET"
+LOG_FILE="$LOG_DIR/PaiOS-$TARGET.log"
+mkdir -p "$LOG_DIR"
+exec > >(tee "$LOG_FILE") 2>&1
+printf 'PaiOS build: %s %s\nStarted: %s\n\n' "$LABEL" "$TARGET" "$(date -u +%FT%TZ)"
+
+cleanup_wget_logs() {
+  find "$ROOT" -type f \( -name 'wget-log' -o -name 'wget-log.[0-9]*' \) -delete 2>/dev/null || true
+}
+finish_log() {
+  local status=$?
+  printf '\nFinished: %s\nExit code: %s\n' "$(date -u +%FT%TZ)" "$status"
+  cleanup_wget_logs
+  return "$status"
+}
+trap finish_log EXIT
 
 [[ $(id -u) -eq 0 ]] || { echo "run this builder as root: sudo ./build.sh $PROFILE $TARGET" >&2; exit 1; }
 command -v debootstrap >/dev/null || { echo "debootstrap is required" >&2; exit 1; }
@@ -111,10 +132,6 @@ rm -rf "$ROOTFS/var/lib/apt/lists/"*
 ARCHIVE="$WORKDIR/paios-$PROFILE-$TARGET-rootfs.tar.xz"
 tar --numeric-owner -C "$ROOTFS" -cJf "$ARCHIVE" .
 
-case "$PROFILE" in
-  desktop) LABEL=Desktop ;;
-  server) LABEL=Server ;;
-esac
 ARTIFACT_NAME="PaiOS-$TARGET"
 ARTIFACT_DIR="$ROOT/build/$LABEL/$ARTIFACT_NAME"
 STAGING="$WORKDIR/media"

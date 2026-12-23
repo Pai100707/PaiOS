@@ -9,7 +9,7 @@ Create or update `CHANGELOG/<version>.md`, then run:
 The release script:
 
 1. runs `./build-all.sh`;
-2. writes each build log to `logs/<Profile>/PaiOS-<Architecture>/PaiOS-<Architecture>.log`;
+2. each `build.sh` invocation writes its log to `logs/<Profile>/PaiOS-<Architecture>/PaiOS-<Architecture>.log`;
 3. hashes every generated file under `build/` with SHA-256;
 4. writes `build/SHA256SUMS`;
 5. creates Git tag `v<version>` on `main`;
