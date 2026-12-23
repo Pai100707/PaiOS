@@ -11,13 +11,13 @@ sudo pacman -S --needed debootstrap xorriso dosfstools mtools gptfdisk \
   qemu-user-static qemu-user-static-binfmt
 ```
 
-Build a Desktop or Server image:
+Build a Desktop or Server image (the builder requires root privileges):
 
 ```sh
 sudo ./script/build.sh desktop amd64
 sudo ./script/build.sh server amd64
-./script/build.sh desktop arm64
-./script/build.sh server armhf
+sudo ./script/build.sh desktop arm64
+sudo ./script/build.sh server armhf
 ```
 
 The generated rootfs archive is under `out/<profile>-<architecture>/`. Each

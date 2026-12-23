@@ -1,6 +1,6 @@
 # PaiOS image targets
 
-The first image builder uses Debian 13 (Trixie) and `live-build`.
+The first image builder uses `debootstrap` to create Debian 13 (Trixie) images.
 
 | Profile | amd64 | arm64 | armhf |
 | --- | --- | --- | --- |

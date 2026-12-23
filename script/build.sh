@@ -171,7 +171,7 @@ INITRD_PATH=$(find "$ROOTFS/boot" -maxdepth 1 -type f -name 'initrd.img-*' | sor
 ROOT_SIZE_KIB=$(du -sk --apparent-size "$ROOTFS" | awk '{print $1}')
 ROOT_SIZE_KIB=$((ROOT_SIZE_KIB * 2 + 1048576))
 ROOT_BLOCKS=$(( (ROOT_SIZE_KIB + 3) / 4 ))
-mke2fs -q -F -t ext4 -L PAIOSROOT -d "$ROOTFS" "$ROOT_IMG" "$ROOT_BLOCKS"
+mke2fs -q -F -b 4096 -t ext4 -L PAIOSROOT -d "$ROOTFS" "$ROOT_IMG" "$ROOT_BLOCKS"
 
 truncate -s 256M "$ESP_IMG"
 mkfs.fat -F 32 -n PAIOS-ESP "$ESP_IMG" >/dev/null
@@ -189,12 +189,14 @@ mcopy -i "$ESP_IMG" "$WORKDIR/paios.conf" ::/loader/entries/paios.conf
 ESP_SECTORS=$((256 * 2048))
 ROOT_START=$((2048 + ESP_SECTORS))
 ROOT_SECTORS=$((ROOT_BLOCKS * 8))
-TOTAL_SECTORS=$((ROOT_START + ROOT_SECTORS + 2048))
+ROOT_PARTITION_SECTORS=$(( (ROOT_SECTORS + 2047) / 2048 * 2048 ))
+ROOT_END=$((ROOT_START + ROOT_PARTITION_SECTORS - 1))
+TOTAL_SECTORS=$((ROOT_END + 34))
 IMG="$ARTIFACT_DIR/$ARTIFACT_NAME.img"
 truncate -s $((TOTAL_SECTORS * 512)) "$IMG"
 sgdisk -o \
   -n 1:2048:$((ROOT_START - 1)) -t 1:EF00 -c 1:PAIOS-ESP \
-  -n 2:$ROOT_START:0 -t 2:8300 -c 2:PAIOS-ROOT "$IMG" >/dev/null
+  -n 2:$ROOT_START:$ROOT_END -t 2:8300 -c 2:PAIOS-ROOT "$IMG" >/dev/null
 dd if="$ESP_IMG" of="$IMG" bs=512 seek=2048 conv=notrunc status=none
 dd if="$ROOT_IMG" of="$IMG" bs=512 seek="$ROOT_START" conv=notrunc status=none
 
