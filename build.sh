@@ -62,7 +62,7 @@ debootstrap "${BOOTSTRAP_FLAGS[@]}" \
 
 if [[ "$TARGET" != amd64 ]]; then
   install -m 0755 "$(command -v "$EMULATOR")" "$ROOTFS/usr/bin/$EMULATOR"
-  chroot "$ROOTFS" "/usr/bin/$EMULATOR" /debootstrap/debootstrap --second-stage
+  chroot "$ROOTFS" "/usr/bin/$EMULATOR" /bin/sh /debootstrap/debootstrap --second-stage
 fi
 
 printf '%s\n' \
@@ -92,7 +92,7 @@ for hook in "$ROOT/distro/live/$PROFILE/config/hooks/normal/"*.hook.chroot; do
   [[ -f "$hook" ]] || continue
   cp "$hook" "$ROOTFS/tmp/paios-hook.sh"
   chmod 0755 "$ROOTFS/tmp/paios-hook.sh"
-  run_chroot /tmp/paios-hook.sh
+  run_chroot /bin/sh /tmp/paios-hook.sh
   rm -f "$ROOTFS/tmp/paios-hook.sh"
 done
 
