@@ -8,22 +8,25 @@ shift 2 || true
 
 usage() {
   cat <<'EOF'
-Usage: ./build.sh <desktop|server> <amd64|arm64|armhf> [--workdir DIR]
+Usage: sudo ./build.sh <desktop|server> <amd64|arm64|armhf> [--workdir DIR]
 
-The first build slice uses live-build to produce a Debian 13 image.
-Raspberry Pi 4 and 5 raw images use the arm64 profile and will be added by
-the board image backend after the generic arm64 image is validated.
+Builds a Debian 13 PaiOS root filesystem with debootstrap. The first backend
+emits a compressed rootfs archive; bootable ISO and Raspberry Pi disk images
+are separate backends.
 EOF
 }
 
 [[ -n "$PROFILE" && -n "$TARGET" ]] || { usage; exit 2; }
 [[ "$PROFILE" == desktop || "$PROFILE" == server ]] || { echo "unknown profile: $PROFILE" >&2; usage; exit 2; }
 case "$TARGET" in
-  amd64|arm64|armhf) ;;
+  amd64) KERNEL=linux-image-amd64 ;;
+  arm64) KERNEL=linux-image-arm64 ;;
+  armhf) KERNEL=linux-image-armmp ;;
   *) echo "unsupported target: $TARGET" >&2; usage; exit 2 ;;
 esac
 
-command -v lb >/dev/null || { echo "live-build is required (install the Debian live-build package)" >&2; exit 1; }
+[[ $(id -u) -eq 0 ]] || { echo "run this builder as root: sudo ./build.sh $PROFILE $TARGET" >&2; exit 1; }
+command -v debootstrap >/dev/null || { echo "debootstrap is required" >&2; exit 1; }
 
 WORKDIR="$ROOT/out/$PROFILE-$TARGET"
 while [[ $# -gt 0 ]]; do
@@ -33,19 +36,42 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+ROOTFS="$WORKDIR/rootfs"
 rm -rf "$WORKDIR"
-mkdir -p "$WORKDIR"
-cp -a "$ROOT/distro/live/common/." "$WORKDIR/"
-cp -a "$ROOT/distro/live/$PROFILE/." "$WORKDIR/"
+mkdir -p "$ROOTFS"
 
-cd "$WORKDIR"
-lb config \
-  --distribution trixie \
-  --architectures "$TARGET" \
-  --binary-images iso-hybrid \
-  --debian-installer live \
-  --archive-areas "main contrib non-free-firmware" \
-  --image-name "paios-$PROFILE-$TARGET"
-lb build
+debootstrap \
+  --variant=minbase \
+  --arch="$TARGET" \
+  --components=main,contrib,non-free-firmware \
+  --include=ca-certificates,dbus,systemd,systemd-sysv,apt \
+  trixie "$ROOTFS" https://deb.debian.org/debian
 
-echo "Image output: $WORKDIR/live-image-$TARGET.hybrid.iso"
+printf '%s\n' \
+  'deb http://deb.debian.org/debian trixie main contrib non-free-firmware' \
+  'deb http://deb.debian.org/debian trixie-updates main contrib non-free-firmware' \
+  'deb http://security.debian.org/debian-security trixie-security main contrib non-free-firmware' \
+  > "$ROOTFS/etc/apt/sources.list"
+
+cp -L /etc/resolv.conf "$ROOTFS/etc/resolv.conf" 2>/dev/null || true
+
+mapfile -t PACKAGES < <(find "$ROOT/distro/live/common/config/package-lists" "$ROOT/distro/live/$PROFILE/config/package-lists" \
+  -type f -name '*.list*' -print0 | xargs -0 awk 'NF && $1 !~ /^#/ { print $1 }' | sort -u)
+PACKAGES+=("$KERNEL")
+
+chroot "$ROOTFS" apt-get update
+chroot "$ROOTFS" env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${PACKAGES[@]}"
+
+for hook in "$ROOT/distro/live/$PROFILE/config/hooks/normal/"*.hook.chroot; do
+  [[ -f "$hook" ]] || continue
+  cp "$hook" "$ROOTFS/tmp/paios-hook.sh"
+  chmod 0755 "$ROOTFS/tmp/paios-hook.sh"
+  chroot "$ROOTFS" /tmp/paios-hook.sh
+  rm -f "$ROOTFS/tmp/paios-hook.sh"
+done
+
+chroot "$ROOTFS" apt-get clean
+rm -rf "$ROOTFS/var/lib/apt/lists/"*
+tar --numeric-owner -C "$ROOTFS" -cJf "$WORKDIR/paios-$PROFILE-$TARGET-rootfs.tar.xz" .
+
+echo "Root filesystem: $WORKDIR/paios-$PROFILE-$TARGET-rootfs.tar.xz"
