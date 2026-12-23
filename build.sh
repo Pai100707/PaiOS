@@ -27,6 +27,8 @@ esac
 
 [[ $(id -u) -eq 0 ]] || { echo "run this builder as root: sudo ./build.sh $PROFILE $TARGET" >&2; exit 1; }
 command -v debootstrap >/dev/null || { echo "debootstrap is required" >&2; exit 1; }
+command -v xorriso >/dev/null || { echo "xorriso is required" >&2; exit 1; }
+command -v mke2fs >/dev/null || { echo "mke2fs is required" >&2; exit 1; }
 
 WORKDIR="$ROOT/out/$PROFILE-$TARGET"
 while [[ $# -gt 0 ]]; do
@@ -72,6 +74,28 @@ done
 
 chroot "$ROOTFS" apt-get clean
 rm -rf "$ROOTFS/var/lib/apt/lists/"*
-tar --numeric-owner -C "$ROOTFS" -cJf "$WORKDIR/paios-$PROFILE-$TARGET-rootfs.tar.xz" .
+ARCHIVE="$WORKDIR/paios-$PROFILE-$TARGET-rootfs.tar.xz"
+tar --numeric-owner -C "$ROOTFS" -cJf "$ARCHIVE" .
+
+case "$PROFILE" in
+  desktop) LABEL=Desktop ;;
+  server) LABEL=Server ;;
+esac
+ARTIFACT_DIR="$ROOT/build/$LABEL/PaiOS$TARGET"
+STAGING="$WORKDIR/media"
+rm -rf "$STAGING" "$ARTIFACT_DIR"
+mkdir -p "$STAGING" "$ARTIFACT_DIR"
+cp "$ARCHIVE" "$STAGING/PAIOS-ROOTFS.tar.xz"
+printf 'PaiOS %s %s\nArchitecture: %s\nRoot filesystem: PAIOS-ROOTFS.tar.xz\n' \
+  "$LABEL" trixie "$TARGET" > "$STAGING/README.txt"
+
+xorriso -as mkisofs -quiet -V "PAIOS-$TARGET" -o "$ARTIFACT_DIR/$TARGET.iso" "$STAGING"
+
+SIZE_MIB=$(du -sm "$STAGING" | awk '{print $1}')
+(( SIZE_MIB < 512 )) && SIZE_MIB=512
+BLOCKS=$((SIZE_MIB * 256))
+mke2fs -q -F -t ext4 -L "PAIOS-$TARGET" -d "$STAGING" "$ARTIFACT_DIR/$TARGET.img" "$BLOCKS"
 
 echo "Root filesystem: $WORKDIR/paios-$PROFILE-$TARGET-rootfs.tar.xz"
+echo "ISO image: $ARTIFACT_DIR/$TARGET.iso"
+echo "Disk image: $ARTIFACT_DIR/$TARGET.img"

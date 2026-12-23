@@ -19,10 +19,20 @@ sudo ./build.sh server amd64
 ./build.sh server armhf
 ```
 
-The generated rootfs archive is under `out/<profile>-<architecture>/`. The
-builder currently produces rootfs archives, not bootable ISOs. Raspberry Pi 4
-and Raspberry Pi 5 need their board-specific raw image backend before their
-images are published.
+The generated rootfs archive is under `out/<profile>-<architecture>/`. Each
+build also exports two artifacts:
+
+```text
+build/Desktop/PaiOSamd64/amd64.iso
+build/Desktop/PaiOSamd64/amd64.img
+build/Server/PaiOSamd64/amd64.iso
+build/Server/PaiOSamd64/amd64.img
+```
+
+The ISO and IMG currently contain the PaiOS rootfs archive and build metadata.
+They are package artifacts, not bootable installers yet. Raspberry Pi 4 and
+Raspberry Pi 5 need their board-specific boot image backend before their
+images are published as bootable media.
 
 The Desktop hook selects the Plasma Wayland session in SDDM. The Server hook
 enables SSH and systemd-resolved without installing a display manager.
