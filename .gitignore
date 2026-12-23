@@ -2,6 +2,8 @@
 PaiBoot/build/
 out/
 build/
+.release-assets/
+logs/
 
 # Editor and operating system files
 .DS_Store
