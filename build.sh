@@ -10,9 +10,8 @@ usage() {
   cat <<'EOF'
 Usage: sudo ./build.sh <desktop|server> <amd64|arm64|armhf> [--workdir DIR]
 
-Builds a Debian 13 PaiOS root filesystem with debootstrap. The first backend
-emits a compressed rootfs archive; bootable ISO and Raspberry Pi disk images
-are separate backends.
+Builds a bootable Debian 13 PaiOS image with debootstrap, systemd-boot, a GPT
+partition table, an EFI System Partition, kernel, initramfs, and ext4 rootfs.
 EOF
 }
 
@@ -29,6 +28,10 @@ esac
 command -v debootstrap >/dev/null || { echo "debootstrap is required" >&2; exit 1; }
 command -v xorriso >/dev/null || { echo "xorriso is required" >&2; exit 1; }
 command -v mke2fs >/dev/null || { echo "mke2fs is required" >&2; exit 1; }
+command -v sgdisk >/dev/null || { echo "sgdisk is required" >&2; exit 1; }
+command -v mkfs.fat >/dev/null || { echo "mkfs.fat is required" >&2; exit 1; }
+command -v mcopy >/dev/null || { echo "mtools (mcopy) is required" >&2; exit 1; }
+command -v blkid >/dev/null || { echo "blkid is required" >&2; exit 1; }
 if [[ "$TARGET" != amd64 ]]; then
   command -v "$EMULATOR" >/dev/null || {
     echo "$EMULATOR is required for cross-building $TARGET" >&2
@@ -115,18 +118,58 @@ esac
 ARTIFACT_NAME="PaiOS-$TARGET"
 ARTIFACT_DIR="$ROOT/build/$LABEL/$ARTIFACT_NAME"
 STAGING="$WORKDIR/media"
-rm -rf "$STAGING" "$ARTIFACT_DIR"
-mkdir -p "$STAGING" "$ARTIFACT_DIR"
+ESP_IMG="$WORKDIR/esp.fat"
+ROOT_IMG="$WORKDIR/root.ext4"
+ISO_TREE="$WORKDIR/iso-tree"
+rm -rf "$STAGING" "$ISO_TREE" "$ARTIFACT_DIR"
+mkdir -p "$STAGING" "$ISO_TREE/EFI/BOOT" "$ARTIFACT_DIR"
 cp "$ARCHIVE" "$STAGING/PAIOS-ROOTFS.tar.xz"
-printf 'PaiOS %s %s\nArchitecture: %s\nRoot filesystem: PAIOS-ROOTFS.tar.xz\n' \
-  "$LABEL" trixie "$TARGET" > "$STAGING/README.txt"
 
-xorriso -as mkisofs -quiet -V "PAIOS-$TARGET" -o "$ARTIFACT_DIR/$ARTIFACT_NAME.iso" "$STAGING"
+case "$TARGET" in
+  amd64) EFI_NAME=BOOTX64.EFI ;;
+  arm64) EFI_NAME=BOOTAA64.EFI ;;
+  armhf) EFI_NAME=BOOTARM.EFI ;;
+esac
+KERNEL_PATH=$(find "$ROOTFS/boot" -maxdepth 1 -type f -name 'vmlinuz-*' | sort | tail -n 1)
+INITRD_PATH=$(find "$ROOTFS/boot" -maxdepth 1 -type f -name 'initrd.img-*' | sort | tail -n 1)
+[[ -n "$KERNEL_PATH" && -n "$INITRD_PATH" ]] || { echo "kernel or initramfs not found" >&2; exit 1; }
 
-SIZE_MIB=$(du -sm "$STAGING" | awk '{print $1}')
-(( SIZE_MIB < 512 )) && SIZE_MIB=512
-BLOCKS=$((SIZE_MIB * 256))
-mke2fs -q -F -t ext4 -L "PAIOS-$TARGET" -d "$STAGING" "$ARTIFACT_DIR/$ARTIFACT_NAME.img" "$BLOCKS"
+ROOT_SIZE_KIB=$(du -sk "$ROOTFS" | awk '{print $1}')
+ROOT_SIZE_KIB=$((ROOT_SIZE_KIB + ROOT_SIZE_KIB / 4 + 262144))
+ROOT_BLOCKS=$(( (ROOT_SIZE_KIB + 3) / 4 ))
+mke2fs -q -F -t ext4 -L PAIOSROOT -d "$ROOTFS" "$ROOT_IMG" "$ROOT_BLOCKS"
+
+truncate -s 256M "$ESP_IMG"
+mkfs.fat -F 32 -n PAIOS-ESP "$ESP_IMG" >/dev/null
+BOOT_EFI=$(find "$ROOTFS/usr/lib/systemd/boot/efi" -type f -name 'systemd-boot*.efi' | sort | head -n 1)
+[[ -n "$BOOT_EFI" ]] || { echo "systemd-boot EFI binary not found" >&2; exit 1; }
+mmd -i "$ESP_IMG" ::/EFI ::/EFI/BOOT ::/loader ::/loader/entries
+mcopy -i "$ESP_IMG" "$BOOT_EFI" "::/EFI/BOOT/$EFI_NAME"
+mcopy -i "$ESP_IMG" "$KERNEL_PATH" ::/vmlinuz
+mcopy -i "$ESP_IMG" "$INITRD_PATH" ::/initrd.img
+printf 'default paios.conf\ntimeout 5\n' > "$WORKDIR/loader.conf"
+printf 'title PaiOS %s\nlinux /vmlinuz\ninitrd /initrd.img\noptions root=LABEL=PAIOSROOT rw\n' "$LABEL" > "$WORKDIR/paios.conf"
+mcopy -i "$ESP_IMG" "$WORKDIR/loader.conf" ::/loader/loader.conf
+mcopy -i "$ESP_IMG" "$WORKDIR/paios.conf" ::/loader/entries/paios.conf
+
+ESP_SECTORS=$((256 * 2048))
+ROOT_START=$((2048 + ESP_SECTORS))
+ROOT_SECTORS=$((ROOT_BLOCKS * 8))
+TOTAL_SECTORS=$((ROOT_START + ROOT_SECTORS + 2048))
+IMG="$ARTIFACT_DIR/$ARTIFACT_NAME.img"
+truncate -s $((TOTAL_SECTORS * 512)) "$IMG"
+sgdisk -o \
+  -n 1:2048:$((ROOT_START - 1)) -t 1:EF00 -c 1:PAIOS-ESP \
+  -n 2:$ROOT_START:0 -t 2:8300 -c 2:PAIOS-ROOT "$IMG" >/dev/null
+dd if="$ESP_IMG" of="$IMG" bs=512 seek=2048 conv=notrunc status=none
+dd if="$ROOT_IMG" of="$IMG" bs=512 seek="$ROOT_START" conv=notrunc status=none
+
+cp "$ESP_IMG" "$ISO_TREE/efiboot.img"
+printf 'PaiOS %s %s\nArchitecture: %s\nBoot: systemd-boot\n' "$LABEL" trixie "$TARGET" > "$ISO_TREE/README.txt"
+xorriso -as mkisofs -quiet -V "PAIOS-$TARGET" \
+  -e efiboot.img -no-emul-boot \
+  -append_partition 2 0x83 "$ROOT_IMG" \
+  -isohybrid-gpt-basdat -o "$ARTIFACT_DIR/$ARTIFACT_NAME.iso" "$ISO_TREE"
 
 echo "Root filesystem: $WORKDIR/paios-$PROFILE-$TARGET-rootfs.tar.xz"
 echo "ISO image: $ARTIFACT_DIR/$ARTIFACT_NAME.iso"

@@ -20,7 +20,7 @@ sudo ./build.sh server amd64
 ```
 
 The generated rootfs archive is under `out/<profile>-<architecture>/`. Each
-build also exports two artifacts:
+build also exports a bootable GPT image and an ISO:
 
 ```text
 build/Desktop/PaiOS-amd64/PaiOS-amd64.iso
@@ -29,10 +29,10 @@ build/Server/PaiOS-amd64/PaiOS-amd64.iso
 build/Server/PaiOS-amd64/PaiOS-amd64.img
 ```
 
-The ISO and IMG currently contain the PaiOS rootfs archive and build metadata.
-They are package artifacts, not bootable installers yet. Raspberry Pi 4 and
-Raspberry Pi 5 need their board-specific boot image backend before their
-images are published as bootable media.
+The images use systemd-boot, place the kernel and initramfs on the EFI System
+Partition, and use an ext4 root partition labeled `PAIOSROOT`. Raspberry Pi 4
+and Raspberry Pi 5 still need board-specific firmware and device tree support
+before their images can be considered hardware-supported.
 
 The Desktop hook selects the Plasma Wayland session in SDDM. The Server hook
 enables SSH and systemd-resolved without installing a display manager.
