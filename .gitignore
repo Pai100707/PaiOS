@@ -1,0 +1,9 @@
+# Generated bootloader binaries, disk images, and emulator state
+PaiBoot/build/
+
+# Editor and operating system files
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.swo

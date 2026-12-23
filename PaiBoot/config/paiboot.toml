@@ -1,0 +1,12 @@
+# PaiBoot configuration. Paths use backslashes inside single quotes.
+timeout = 5
+rescan_on_startup = true
+console_max = true
+default = ''
+disabled = []
+
+# Example custom entry (uncomment to use):
+# [[entry]]
+# name = 'My loader'
+# path = '\EFI\myos\loader.efi'
+# enabled = true
