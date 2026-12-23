@@ -81,12 +81,19 @@ run_chroot() {
   if [[ "$TARGET" == amd64 ]]; then
     chroot "$ROOTFS" "$@"
   else
-    chroot "$ROOTFS" "/usr/bin/$EMULATOR" "$@"
+    local command=$1
+    shift
+    [[ "$command" == /* ]] || command="/usr/bin/$command"
+    chroot "$ROOTFS" "/usr/bin/$EMULATOR" "$command" "$@"
   fi
 }
 
 run_chroot apt-get update
-run_chroot env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${PACKAGES[@]}"
+if [[ "$TARGET" == amd64 ]]; then
+  run_chroot env DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install -y --no-install-recommends "${PACKAGES[@]}"
+else
+  run_chroot /usr/bin/apt-get install -y --no-install-recommends "${PACKAGES[@]}"
+fi
 
 for hook in "$ROOT/distro/live/$PROFILE/config/hooks/normal/"*.hook.chroot; do
   [[ -f "$hook" ]] || continue
