@@ -21,7 +21,7 @@ cd "$ROOT"
 ./script/build-all.sh
 sudo ./script/build-pi4.sh
 
-mapfile -t FILES < <(find build/Desktop build/Server -type f \( -name '*.img' -o -name '*.iso' \) -printf '%P\n' | sort)
+mapfile -t FILES < <(find build -type f \( -name '*.img' -o -name '*.iso' \) -printf '%P\n' | sort)
 [[ ${#FILES[@]} -gt 0 ]] || { echo "no files found under build/" >&2; exit 1; }
 
 for profile in Desktop Server; do
