@@ -7,7 +7,7 @@ archive under `out/`. This works on CachyOS without installing Debian's
 Install the builder dependency on Debian:
 
 ```sh
-sudo pacman -S --needed debootstrap xorriso
+sudo pacman -S --needed debootstrap xorriso qemu-user-static qemu-user-static-binfmt
 ```
 
 Build a Desktop or Server image:
@@ -36,3 +36,7 @@ images are published as bootable media.
 
 The Desktop hook selects the Plasma Wayland session in SDDM. The Server hook
 enables SSH and systemd-resolved without installing a display manager.
+
+On an `x86_64` CachyOS host, ARM builds use QEMU user emulation and
+`debootstrap --foreign`. If the host does not provide the QEMU static binaries,
+the ARM target is recorded as failed in its build log.

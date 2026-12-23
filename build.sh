@@ -20,8 +20,8 @@ EOF
 [[ "$PROFILE" == desktop || "$PROFILE" == server ]] || { echo "unknown profile: $PROFILE" >&2; usage; exit 2; }
 case "$TARGET" in
   amd64) KERNEL=linux-image-amd64 ;;
-  arm64) KERNEL=linux-image-arm64 ;;
-  armhf) KERNEL=linux-image-armmp ;;
+  arm64) KERNEL=linux-image-arm64; EMULATOR=qemu-aarch64-static ;;
+  armhf) KERNEL=linux-image-armmp; EMULATOR=qemu-arm-static ;;
   *) echo "unsupported target: $TARGET" >&2; usage; exit 2 ;;
 esac
 
@@ -29,6 +29,13 @@ esac
 command -v debootstrap >/dev/null || { echo "debootstrap is required" >&2; exit 1; }
 command -v xorriso >/dev/null || { echo "xorriso is required" >&2; exit 1; }
 command -v mke2fs >/dev/null || { echo "mke2fs is required" >&2; exit 1; }
+if [[ "$TARGET" != amd64 ]]; then
+  command -v "$EMULATOR" >/dev/null || {
+    echo "$EMULATOR is required for cross-building $TARGET" >&2
+    echo "Install qemu-user-static and qemu-user-static-binfmt." >&2
+    exit 1
+  }
+fi
 
 WORKDIR="$ROOT/out/$PROFILE-$TARGET"
 while [[ $# -gt 0 ]]; do
@@ -42,12 +49,21 @@ ROOTFS="$WORKDIR/rootfs"
 rm -rf "$WORKDIR"
 mkdir -p "$ROOTFS"
 
-debootstrap \
+BOOTSTRAP_FLAGS=()
+if [[ "$TARGET" != amd64 ]]; then
+  BOOTSTRAP_FLAGS+=(--foreign)
+fi
+debootstrap "${BOOTSTRAP_FLAGS[@]}" \
   --variant=minbase \
   --arch="$TARGET" \
   --components=main,contrib,non-free-firmware \
   --include=ca-certificates,debian-archive-keyring,dbus,systemd,systemd-sysv,apt \
   trixie "$ROOTFS" https://deb.debian.org/debian
+
+if [[ "$TARGET" != amd64 ]]; then
+  install -m 0755 "$(command -v "$EMULATOR")" "$ROOTFS/usr/bin/$EMULATOR"
+  chroot "$ROOTFS" "/usr/bin/$EMULATOR" /debootstrap/debootstrap --second-stage
+fi
 
 printf '%s\n' \
   'deb http://deb.debian.org/debian trixie main contrib non-free-firmware' \
@@ -61,18 +77,26 @@ mapfile -t PACKAGES < <(find "$ROOT/distro/live/common/config/package-lists" "$R
   -type f -name '*.list*' -print0 | xargs -0 awk 'NF && $1 !~ /^#/ { print $1 }' | sort -u)
 PACKAGES+=("$KERNEL")
 
-chroot "$ROOTFS" apt-get update
-chroot "$ROOTFS" env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${PACKAGES[@]}"
+run_chroot() {
+  if [[ "$TARGET" == amd64 ]]; then
+    chroot "$ROOTFS" "$@"
+  else
+    chroot "$ROOTFS" "/usr/bin/$EMULATOR" "$@"
+  fi
+}
+
+run_chroot apt-get update
+run_chroot env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${PACKAGES[@]}"
 
 for hook in "$ROOT/distro/live/$PROFILE/config/hooks/normal/"*.hook.chroot; do
   [[ -f "$hook" ]] || continue
   cp "$hook" "$ROOTFS/tmp/paios-hook.sh"
   chmod 0755 "$ROOTFS/tmp/paios-hook.sh"
-  chroot "$ROOTFS" /tmp/paios-hook.sh
+  run_chroot /tmp/paios-hook.sh
   rm -f "$ROOTFS/tmp/paios-hook.sh"
 done
 
-chroot "$ROOTFS" apt-get clean
+run_chroot apt-get clean
 rm -rf "$ROOTFS/var/lib/apt/lists/"*
 ARCHIVE="$WORKDIR/paios-$PROFILE-$TARGET-rootfs.tar.xz"
 tar --numeric-owner -C "$ROOTFS" -cJf "$ARCHIVE" .
